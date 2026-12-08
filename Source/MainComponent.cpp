@@ -17,11 +17,9 @@ namespace
     {
     public:
         TranscriptionJob(const Song& song,
-                        const juce::File& modelFile,
                         std::function<void(juce::Result, juce::String)> completion)
             : ThreadPoolJob("Local song transcription"),
               audioFile(song.filePath),
-              model(modelFile),
               callback(std::move(completion))
         {
         }
@@ -29,7 +27,7 @@ namespace
         JobStatus runJob() override
         {
             juce::String transcript;
-            auto result = LocalTranscriber::transcribe(audioFile, model, transcript);
+            auto result = LocalTranscriber::transcribe(audioFile, transcript);
             juce::MessageManager::callAsync(
                 [callback = std::move(callback), result, transcript = std::move(transcript)]() mutable
                 {
@@ -41,7 +39,6 @@ namespace
 
     private:
         juce::File audioFile;
-        juce::File model;
         std::function<void(juce::Result, juce::String)> callback;
     };
 
@@ -96,9 +93,6 @@ MainComponent::MainComponent()
             playSong(currentSong, mixingPage.getSongSettings(currentSong));
         updateMiniPlayer();
     };
-
-    modelPathStorageFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("SoundAdvice").getChildFile("whisper-model-path.txt");
 
     mainMenuPage.onPlaylistsClicked   = [this] { showPage(playlistsPage); };
     mainMenuPage.onSongsClicked       = [this] { showPage(songsPage); };
@@ -315,57 +309,15 @@ void MainComponent::requestTranscription(
         return;
     }
 
-    juce::File modelFile;
-    if (modelPathStorageFile.existsAsFile())
-        modelFile = juce::File(modelPathStorageFile.loadFileAsString().trim());
-
-    if (modelFile.existsAsFile())
-    {
-        startTranscription(song, modelFile, std::move(completion));
-        return;
-    }
-
-    const juce::Component::SafePointer<MainComponent> safeThis(this);
-    modelChooser = std::make_shared<juce::FileChooser>(
-        "Select a local Whisper GGML model",
-        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
-        "*.bin");
-    const auto chooser = modelChooser;
-    chooser->launchAsync(
-        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-        [safeThis, chooser, song, completion = std::move(completion)](
-            const juce::FileChooser& fileChooser) mutable
-        {
-            if (safeThis == nullptr)
-                return;
-
-            const auto selectedModel = fileChooser.getResult();
-            if (!selectedModel.existsAsFile())
-            {
-                completion(juce::Result::fail("No Whisper model was selected."), {});
-                return;
-            }
-
-            const auto createDirectory = safeThis->modelPathStorageFile.getParentDirectory()
-                .createDirectory();
-            if (createDirectory.failed()
-                || !safeThis->modelPathStorageFile.replaceWithText(selectedModel.getFullPathName()))
-            {
-                completion(juce::Result::fail("The Whisper model selection could not be saved."), {});
-                return;
-            }
-
-            safeThis->startTranscription(song, selectedModel, std::move(completion));
-        });
+    startTranscription(song, std::move(completion));
 }
 
 void MainComponent::startTranscription(
     const Song& song,
-    const juce::File& modelFile,
     std::function<void(juce::Result, juce::String)> completion)
 {
     getTranscriptionThreadPool().addJob(
-        new TranscriptionJob(song, modelFile, std::move(completion)), true);
+        new TranscriptionJob(song, std::move(completion)), true);
 }
 
 void MainComponent::updateMiniPlayer()

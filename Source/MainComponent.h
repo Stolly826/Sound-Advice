@@ -63,10 +63,6 @@ private:
     };
     MiniPlayerTimer miniPlayerTimer;
 
-    // local whisper transcription
-    juce::File modelPathStorageFile;
-    std::shared_ptr<juce::FileChooser> modelChooser;
-
     void showPage(juce::Component& page);
     void showPlaylistDetail(Playlist* playlist);
     void showMixingPage(Playlist* playlist, int songIndex);
@@ -77,7 +73,6 @@ private:
     void requestTranscription(const Song& song,
                               std::function<void(juce::Result, juce::String)> completion);
     void startTranscription(const Song& song,
-                            const juce::File& modelFile,
                             std::function<void(juce::Result, juce::String)> completion);
     void timerCallback() override;
 
