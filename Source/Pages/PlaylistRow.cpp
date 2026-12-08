@@ -1,23 +1,14 @@
 #include "PlaylistRow.h"
+#include "../Theme.h"
 
 // ─── TrashButton ──────────────────────────────────────────────────────────────
 
 void PlaylistRow::TrashButton::paintButton(juce::Graphics& g, bool highlighted, bool /*down*/)
 {
-    auto b = getLocalBounds().toFloat().reduced(5.0f);
-    g.setColour(highlighted ? juce::Colours::red.brighter(0.3f) : juce::Colours::grey);
-
-    const float cx  = b.getCentreX();
-    const float w   = b.getWidth();
-    const float top = b.getY();
-    const float h   = b.getHeight();
-
-    // Handle (small bar above lid)
-    g.fillRoundedRectangle(cx - w * 0.15f, top, w * 0.3f, h * 0.14f, 1.5f);
-    // Lid
-    g.fillRoundedRectangle(cx - w * 0.42f, top + h * 0.16f, w * 0.84f, h * 0.16f, 1.5f);
-    // Body
-    g.fillRoundedRectangle(cx - w * 0.35f, top + h * 0.34f, w * 0.70f, h * 0.60f, 2.0f);
+    // faint until the row is hovered
+    const auto* row = getParentComponent();
+    Theme::drawTrashIcon(g, getLocalBounds().toFloat().reduced(7.0f),
+                         row != nullptr && row->isMouseOver(true), highlighted);
 }
 
 // ─── PlaylistRow ──────────────────────────────────────────────────────────────
@@ -31,11 +22,12 @@ PlaylistRow::PlaylistRow(const Playlist& data) : playlist(data)
 {
     setMouseCursor(juce::MouseCursor::PointingHandCursor);
 
-    nameLabel.setFont(juce::FontOptions(15.0f, juce::Font::bold));
+    nameLabel.setFont(juce::FontOptions(Theme::itemNameSize + 1.0f, juce::Font::bold));
     nameLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(nameLabel);
 
-    dateLabel.setFont(juce::FontOptions(12.0f));
+    dateLabel.setFont(juce::FontOptions(Theme::metaSize));
+    dateLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     dateLabel.setJustificationType(juce::Justification::centredRight);
     dateLabel.setInterceptsMouseClicks(false, false);
     addAndMakeVisible(dateLabel);
@@ -55,17 +47,11 @@ void PlaylistRow::update(const Playlist& data)
 
 void PlaylistRow::paint(juce::Graphics& g)
 {
-    // Rounded rect background + border
-    auto bounds = getLocalBounds().toFloat().reduced(2.0f);
-    auto bg = getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId).brighter(0.1f);
-    if (hovered) bg = bg.brighter(0.12f);
-    g.setColour(bg);
-    g.fillRoundedRectangle(bounds, 8.0f);
-    g.setColour(juce::Colours::grey.withAlpha(0.3f));
-    g.drawRoundedRectangle(bounds, 8.0f, 1.0f);
+    // flat row with a thin divider
+    Theme::drawListRow(g, getLocalBounds(), hovered);
 
     // Icon area (left)
-    const int iconSize = 44;
+    const int iconSize = 40;
     const int iconX    = 12;
     const int iconY    = (getHeight() - iconSize) / 2;
 
@@ -76,6 +62,7 @@ void PlaylistRow::paint(juce::Graphics& g)
         clip.addRoundedRectangle((float)iconX, (float)iconY, (float)iconSize, (float)iconSize, 4.0f);
         g.saveState();
         g.reduceClipRegion(clip);
+        g.setOpacity(1.0f); // otherwise it uses the border colour's 30% alpha and looks grayed out
         g.drawImageWithin(playlist.image, iconX, iconY, iconSize, iconSize,
                           juce::RectanglePlacement::centred | juce::RectanglePlacement::fillDestination);
         g.restoreState();
@@ -83,16 +70,13 @@ void PlaylistRow::paint(juce::Graphics& g)
     else
     {
         // Music note placeholder
-        g.setColour(juce::Colours::grey.withAlpha(0.4f));
-        g.fillRoundedRectangle((float)iconX, (float)iconY, (float)iconSize, (float)iconSize, 4.0f);
-        drawMusicNote(g, { (float)iconX, (float)iconY, (float)iconSize, (float)iconSize },
-                      juce::Colours::white.withAlpha(0.6f));
+        Theme::drawArtworkPlaceholder(g, { (float)iconX, (float)iconY, (float)iconSize, (float)iconSize });
     }
 }
 
 void PlaylistRow::resized()
 {
-    const int iconSize = 44;
+    const int iconSize = 40;
     const int iconX    = 12;
     const int trashW   = 32;
     const int dateW    = 100;
@@ -117,19 +101,3 @@ void PlaylistRow::mouseUp(const juce::MouseEvent& e)
 
 void PlaylistRow::mouseEnter(const juce::MouseEvent&) { hovered = true;  repaint(); }
 void PlaylistRow::mouseExit(const juce::MouseEvent&)  { hovered = false; repaint(); }
-
-void PlaylistRow::drawMusicNote(juce::Graphics& g, juce::Rectangle<float> area, juce::Colour colour)
-{
-    g.setColour(colour);
-
-    const float stemX  = area.getCentreX() + area.getWidth() * 0.08f;
-    const float top    = area.getY() + area.getHeight() * 0.12f;
-    const float stemH  = area.getHeight() * 0.52f;
-    const float noteRW = area.getWidth()  * 0.22f;
-    const float noteRH = area.getHeight() * 0.14f;
-    const float noteY  = top + stemH;
-
-    g.fillRect(stemX - 1.5f, top, 3.0f, stemH);                               // stem
-    g.fillEllipse(stemX - noteRW, noteY - noteRH * 0.7f, noteRW * 2.0f, noteRH * 1.8f); // head
-    g.fillRect(stemX - 1.5f, top, area.getWidth() * 0.28f, 3.0f);            // flag
-}

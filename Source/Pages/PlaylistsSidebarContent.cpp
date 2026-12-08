@@ -1,4 +1,5 @@
 #include "PlaylistsSidebarContent.h"
+#include "../Theme.h"
 
 void PlaylistsSidebarContent::updatePlaylists(const juce::Array<Playlist>& all)
 {
@@ -32,12 +33,19 @@ void PlaylistsSidebarContent::paint(juce::Graphics& g)
     {
         auto row = juce::Rectangle<int>(4, y, getWidth() - 8, kItemHeight - 4);
 
-        g.setColour(juce::Colours::white.withAlpha(i == hoveredIndex ? 0.14f : 0.05f));
-        g.fillRoundedRectangle(row.toFloat(), 4.0f);
+        const bool hot = i == hoveredIndex;
+        if (hot)
+        {
+            // highlighted item: card fill with a cyan bar on the left edge
+            g.setColour(Theme::card);
+            g.fillRoundedRectangle(row.toFloat(), 4.0f);
+            g.setColour(Theme::cyan);
+            g.fillRoundedRectangle(row.toFloat().withWidth(3.0f), 1.5f);
+        }
 
-        g.setColour(juce::Colours::white.withAlpha(i == hoveredIndex ? 1.0f : 0.80f));
-        g.setFont(juce::FontOptions(13.0f));
-        g.drawText(items[i].name, row.reduced(8, 0), juce::Justification::centredLeft, true);
+        g.setColour(Theme::textPrimary.withAlpha(hot ? 1.0f : 0.85f));
+        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        g.drawText(items[i].name, row.reduced(10, 0), juce::Justification::centredLeft, true);
 
         y += kItemHeight;
     }

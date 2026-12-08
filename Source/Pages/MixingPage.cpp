@@ -1,4 +1,5 @@
 #include "MixingPage.h"
+#include "../Theme.h"
 
 static constexpr int kPad       = 16;
 static constexpr int kChartH    = 165;
@@ -30,7 +31,7 @@ static float fadeInEndOrMatch(float inStart, float inEnd, float outStart, float 
 MixingPage::MixingPage()
 {
     titleLabel.setText("Mixing", juce::dontSendNotification);
-    titleLabel.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+    titleLabel.setFont(Theme::pageTitleFont());
     addAndMakeVisible(titleLabel);
 
     playButton.setButtonText("");
@@ -72,11 +73,6 @@ MixingPage::MixingPage()
         };
     addAndMakeVisible(stopButton);
 
-    recordButton.setButtonText("");
-    recordButton.getProperties().set("iconShape", "record");
-    addAndMakeVisible(recordButton);
-
-    addAndMakeVisible(recordingsButton);
     chart2.setIsNextSong(true);
     chart1.onJumpTo = [this](float t) { jumpTo(t); };
     chart1.onSkip   = [this] { skipToNext(); };
@@ -94,16 +90,26 @@ MixingPage::MixingPage()
     addAndMakeVisible(chart2);
     transitionPresetsButton.onClick = [this] { showTransitionPresets(); };
     addAndMakeVisible(transitionPresetsButton);
+    presetNameLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    presetNameLabel.setJustificationType(juce::Justification::centredRight);
+    presetNameLabel.setMinimumHorizontalScale(0.7f);
+    addAndMakeVisible(presetNameLabel);
 
     for (auto* l : { &controlsHeader, &eqHeader })
     {
         l->setFont(juce::FontOptions(11.0f));
-        l->setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.4f));
+        l->setColour(juce::Label::textColourId, Theme::textMuted);
         addAndMakeVisible(l);
     }
 
     // pick which song the sliders change
     controllingLabel.setFont(juce::FontOptions(12.0f));
+    controllingLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+    // appearance only: the two deck buttons join into one pill, the active half fills with its deck colour
+    deck1Button.getProperties().set("segmentColour", (int) Theme::cyan.getARGB());
+    deck2Button.getProperties().set("segmentColour", (int) Theme::purple.getARGB());
+    deck1Button.setConnectedEdges(juce::Button::ConnectedOnRight);
+    deck2Button.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addAndMakeVisible(controllingLabel);
     for (auto* b : { &deck1Button, &deck2Button })
     {
@@ -120,6 +126,7 @@ MixingPage::MixingPage()
                      &trebleLabel, &midsLabel, &bassLabel })
     {
         l->setFont(juce::FontOptions(12.0f));
+        l->setColour(juce::Label::textColourId, Theme::textPrimary.withAlpha(0.8f));
         addAndMakeVisible(l);
     }
 
@@ -198,6 +205,8 @@ void MixingPage::setContent(Playlist* playlist, int songIndex)
 {
     const bool advancingToNext = playlist != nullptr && playlist == currentPlaylist
                              && songIndex == currentIndex + 1;
+    const float nextStartPoint  = chart2.getStartPoint();
+    const auto  nextFadeInCurve = chart2.getFadeCurve();
     const float nextFadeInStart = chart2.getFadeStart();
     const float nextFadeInEnd = fadeInEndOrMatch(nextFadeInStart, chart2.getFadeEnd(),
                                                  chart1.getFadeStart(), chart1.getFadeEnd(),
@@ -211,10 +220,13 @@ void MixingPage::setContent(Playlist* playlist, int songIndex)
     loadSongSettings();
     incomingFadeInStart = -1.0f;
     incomingFadeInEnd   = -1.0f;
+    incomingStartPoint  = -1.0f;
+    incomingFadeInCurve = FadeCurve::defaultCurve;
 
     // Reset editable state when loading new content
     chart1.setEditable(true);
     chart2.setEditable(true);
+    presetNameLabel.setText({}, juce::dontSendNotification); // a new pair has no preset picked yet
 
     if (playlist != nullptr)
     {
@@ -222,11 +234,16 @@ void MixingPage::setContent(Playlist* playlist, int songIndex)
         const bool hasCurr = songIndex >= 0 && songIndex < songs.size();
         const bool hasNext = songIndex + 1 < songs.size();
 
-        if (hasCurr && advancingToNext && nextFadeInStart >= 0.0f
+        if (hasCurr && advancingToNext && nextStartPoint >= 0.0f)
+        {
+            incomingStartPoint = nextStartPoint; // a set start beats the fade in
+        }
+        else if (hasCurr && advancingToNext && nextFadeInStart >= 0.0f
             && nextFadeInEnd > nextFadeInStart)
         {
             incomingFadeInStart = nextFadeInStart;
             incomingFadeInEnd = nextFadeInEnd;
+            incomingFadeInCurve = nextFadeInCurve;
         }
         else if (hasCurr && songIndex > 0)
         {
@@ -236,7 +253,7 @@ void MixingPage::setContent(Playlist* playlist, int songIndex)
             if (getMixMarkers)
             {
                 t = getMixMarkers(songs[songIndex - 1], songs[songIndex]);
-                found = t.fadeInStart >= 0.0f;
+                found = t.fadeInStart >= 0.0f || t.startPoint >= 0.0f;
             }
             if (!found && getTransitionsForPair)
             {
@@ -248,8 +265,13 @@ void MixingPage::setContent(Playlist* playlist, int songIndex)
                 }
             }
 
-            if (found)
+            if (found && t.startPoint >= 0.0f)
             {
+                incomingStartPoint = t.startPoint; // a set start beats the fade in
+            }
+            else if (found)
+            {
+                incomingFadeInCurve = t.fadeInCurve;
                 incomingFadeInStart = t.fadeInStart;
                 incomingFadeInEnd = fadeInEndOrMatch(t.fadeInStart, t.fadeInEnd,
                                                      t.fadeOutStart, t.fadeOutEnd,
@@ -354,9 +376,18 @@ bool MixingPage::playCurrentSong()
     if (song == nullptr || ! onPlaySong)
         return false;
 
-    return onPlaySong(*song, getSliderSettings(),
-                      incomingFadeInStart, incomingFadeInEnd,
-                      chart1.getFadeStart(), chart1.getFadeEnd());
+    // with a set start the song just starts there at full volume, no fade in
+    const bool useStart = incomingStartPoint >= 0.0f;
+    if (! onPlaySong(*song, getSliderSettings(),
+                     useStart ? -1.0f : incomingFadeInStart,
+                     useStart ? -1.0f : incomingFadeInEnd,
+                     chart1.getFadeStart(), chart1.getFadeEnd(),
+                     incomingFadeInCurve, chart1.getFadeCurve()))
+        return false;
+
+    if (useStart && onSeek && getPlaybackLength)
+        onSeek(incomingStartPoint * getPlaybackLength());
+    return true;
 }
 
 void MixingPage::updatePlayButtonIcon()
@@ -397,10 +428,13 @@ void MixingPage::timerCallback()
                                                chart1.getFadeStart(), chart1.getFadeEnd(),
                                                juce::roundToInt(length),
                                                songSeconds(currentPlaylist, currentIndex + 1));
-    if (playing && hasNext && onCueNext && chart1.getFadeStart() >= 0.0f
+    // a set start on the next song means it doesn't fade in, it just starts when this one ends
+    if (playing && hasNext && onCueNext && chart2.getStartPoint() < 0.0f
+        && chart1.getFadeStart() >= 0.0f
         && progress >= chart1.getFadeStart() && ! fadeDone
         && nextInStart >= 0.0f && nextInEnd > nextInStart)
-        onCueNext(currentPlaylist->songs[currentIndex + 1], nextInStart, nextInEnd);
+        onCueNext(currentPlaylist->songs[currentIndex + 1], nextInStart, nextInEnd,
+                  chart2.getFadeCurve());
 
     if (fadeDone || songDone)
     {
@@ -468,6 +502,10 @@ void MixingPage::updateDeckButtons()
     deck2Button.setEnabled(next != nullptr);
     deck1Button.setToggleState(controlledDeck == 0, juce::dontSendNotification);
     deck2Button.setToggleState(controlledDeck == 1, juce::dontSendNotification);
+
+    // sliders take the colour of the song they control: song 1 cyan, song 2 purple
+    for (auto* s : songSliders)
+        s->setColour(juce::Slider::trackColourId, Theme::deckColour(controlledDeck == 1));
 }
 
 SongSettings MixingPage::getSliderSettings() const
@@ -548,6 +586,7 @@ void MixingPage::showTransitionPresets()
             const auto& t = presets[result - 1];
             chart1.applyTransition(t);
             chart2.applyTransition(t);
+            presetNameLabel.setText(t.name, juce::dontSendNotification);
             saveMixMarkers(); // switching away and back keeps the preset's markers too
             // Read-only after applying — no editing or saving in MixingPage
             chart1.setEditable(false);
@@ -571,16 +610,18 @@ void MixingPage::saveMixMarkers()
     t.startPoint   = chart2.getStartPoint();
     t.fadeInStart  = chart2.getFadeStart();
     t.fadeInEnd    = chart2.getFadeEnd();
+    t.fadeOutCurve = chart1.getFadeCurve();
+    t.fadeInCurve  = chart2.getFadeCurve();
     onMixMarkersChanged(*current, *next, t);
 }
 
 void MixingPage::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::appBackground);
 
     if (sepY > 0)
     {
-        g.setColour(juce::Colours::grey.withAlpha(0.3f));
+        g.setColour(Theme::border);
         g.drawHorizontalLine(sepY, (float)kPad, (float)(getWidth() - kPad));
     }
 }
@@ -595,21 +636,18 @@ void MixingPage::resized()
     titleLabel.setBounds(area.removeFromTop(32));
     area.removeFromTop(6);
 
-    // Button row: [▶] [●] ........... [Recordings]
+    // Button row: [▶] [Stop]
     {
         auto row = area.removeFromTop(30);
-        playButton.setBounds      (row.removeFromLeft(32).withSizeKeepingCentre(32, 30));
+        playButton.setBounds(row.removeFromLeft(32).withSizeKeepingCentre(32, 30));
         row.removeFromLeft(6);
         stopButton.setBounds(row.removeFromLeft(50));
-        row.removeFromLeft(6);
-        recordButton.setBounds    (row.removeFromLeft(32).withSizeKeepingCentre(32, 30));
-        recordingsButton.setBounds(row.removeFromRight(96).withSizeKeepingCentre(96, 28));
     }
     area.removeFromTop(8);
 
     // The charts give up height first so every slider row stays on screen
     const int controlsH = 24 + 8 + 18 + 8 + 4 * kSliderH + 3 * kSliderGap;
-    const int gapsH     = 6 + 26 + 6 + kSepGap + 1 + kSepGap;
+    const int gapsH     = 6 + 30 + 6 + kSepGap + 1 + kSepGap;
     const int chartH    = juce::jmin(kChartH, (area.getHeight() - controlsH - gapsH) / 2);
 
     // Chart 1
@@ -618,7 +656,7 @@ void MixingPage::resized()
 
     // Transition Presets button — right-aligned in the gap row
     {
-        auto row = area.removeFromTop(26);
+        auto row = area.removeFromTop(30); // same height as the play and stop buttons
 
         transitionPresetsButton.setBounds(row.removeFromRight(162));
 
@@ -626,6 +664,9 @@ void MixingPage::resized()
 
         scratchSlider.setBounds(row.removeFromLeft(
             juce::jmin(260, row.getWidth())));
+
+        row.removeFromLeft(12);
+        presetNameLabel.setBounds(row); // what's left, right next to the button
     }
     area.removeFromTop(6);
 
@@ -643,8 +684,7 @@ void MixingPage::resized()
         controllingLabel.setBounds(row.removeFromLeft(kLabelW + 14));
         const int deckW = juce::jmin(240, (row.getWidth() - 8) / 2);
         deck1Button.setBounds(row.removeFromLeft(deckW));
-        row.removeFromLeft(8);
-        deck2Button.setBounds(row.removeFromLeft(deckW));
+        deck2Button.setBounds(row.removeFromLeft(deckW)); // joined to deck 1 as one segmented control
     }
     area.removeFromTop(8);
 

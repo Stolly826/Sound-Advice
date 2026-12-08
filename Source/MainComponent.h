@@ -54,6 +54,7 @@ private:
     juce::Label miniTimeLabel;
     Song currentSong;
     bool hasCurrentSong = false;
+    bool miniPlayerActive = true; // appearance only: the bar fades back while nothing is playing
 
     // the mini player refreshes on its own timer, the inherited Timer is the settings save
     struct MiniPlayerTimer : public juce::Timer
@@ -68,7 +69,9 @@ private:
     void showMixingPage(Playlist* playlist, int songIndex);
     bool playSong(const Song& song, const SongSettings& settings,
                   float fadeInStart = -1.0f, float fadeInEnd = -1.0f,
-                  float fadeOutStart = -1.0f, float fadeOutEnd = -1.0f);
+                  float fadeOutStart = -1.0f, float fadeOutEnd = -1.0f,
+                  FadeCurve fadeInCurve  = FadeCurve::defaultCurve,
+                  FadeCurve fadeOutCurve = FadeCurve::defaultCurve);
     void updateMiniPlayer();
     void requestTranscription(const Song& song,
                               std::function<void(juce::Result, juce::String)> completion);

@@ -70,12 +70,14 @@ target_sources(SoundAdvice PRIVATE
     Source/MainComponent.h
     Source/AudioEngine.cpp
     Source/AudioEngine.h
+    Source/FadeCurve.h
     Source/LocalTranscriber.cpp
     Source/LocalTranscriber.h
     Source/Sidebar.cpp
     Source/Sidebar.h
     Source/SoundAdviceLookAndFeel.cpp
     Source/SoundAdviceLookAndFeel.h
+    Source/Theme.h
     Source/Pages/AddSongDialog.cpp
     Source/Pages/AddSongDialog.h
     Source/Pages/PickSongDialog.cpp
@@ -107,6 +109,7 @@ target_sources(SoundAdvice PRIVATE
     Source/Pages/SongDetailDialog.h
     Source/Pages/SongRow.cpp
     Source/Pages/SongRow.h
+    Source/Pages/SongSort.h
     Source/Pages/SongsSidebarContent.cpp
     Source/Pages/SongsSidebarContent.h
     Source/Pages/SongsPage.cpp
