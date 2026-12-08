@@ -1,4 +1,5 @@
 #include "SongDetailDialog.h"
+#include "../Theme.h"
 
 static constexpr int kPad      = 20;
 static constexpr int kLineH    = 22;
@@ -74,7 +75,7 @@ SongDetailDialog::SongDetailDialog(const Song& s,
     addAndMakeVisible(transcribeButton);
 
     bpmEditor.setInputRestrictions(6, "0123456789.");
-    bpmEditor.setTextToShowWhenEmpty("Unknown", juce::Colours::grey);
+    bpmEditor.setTextToShowWhenEmpty("Unknown", Theme::textMuted);
     bpmEditor.setText(formatSongBpm(song.bpm), juce::dontSendNotification);
     bpmEditor.onTextChange = [this]
     {
@@ -87,14 +88,13 @@ SongDetailDialog::SongDetailDialog(const Song& s,
     addAndMakeVisible(bpmEditor);
 
     explicitWordsLabel.setFont(juce::FontOptions(12.0f));
-    explicitWordsLabel.setColour(juce::Label::textColourId,
-                                 juce::Colours::white.withAlpha(0.7f));
+    explicitWordsLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(explicitWordsLabel);
 
     transcriptEditor.setMultiLine(true);
     transcriptEditor.setReadOnly(true);
     transcriptEditor.setScrollbarsShown(true);
-    transcriptEditor.setTextToShowWhenEmpty("No transcript yet.", juce::Colours::grey);
+    transcriptEditor.setTextToShowWhenEmpty("No transcript yet.", Theme::textMuted);
     addAndMakeVisible(transcriptEditor);
 
     setSize(kWidth, calcHeight(getHeaderHeight(), getNumInfoLines(), playlistNames.size(), transitionNames.size()));
@@ -103,7 +103,7 @@ SongDetailDialog::SongDetailDialog(const Song& s,
 
 void SongDetailDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::panel);
 
     const int w = getWidth() - kPad * 2;
     int y = kPad;
@@ -121,14 +121,14 @@ void SongDetailDialog::paint(juce::Graphics& g)
         g.restoreState();
 
         const int textX = kPad + kImageSize + 14;
-        g.setColour(juce::Colours::white);
+        g.setColour(Theme::textPrimary);
         g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
         g.drawFittedText(song.title, textX, y, getWidth() - kPad - textX, kImageSize,
                          juce::Justification::centredLeft, 3);
     }
     else
     {
-        g.setColour(juce::Colours::white);
+        g.setColour(Theme::textPrimary);
         g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
         g.drawText(song.title, kPad, y, w, 38, juce::Justification::centredLeft, true);
     }
@@ -139,9 +139,9 @@ void SongDetailDialog::paint(juce::Graphics& g)
     auto drawInfoRow = [&](const juce::String& label, const juce::String& value)
     {
         const int labelW = 80;
-        g.setColour(juce::Colours::white.withAlpha(0.45f));
+        g.setColour(Theme::textSecondary);
         g.drawText(label, kPad, y, labelW, kLineH, juce::Justification::centredLeft);
-        g.setColour(juce::Colours::white.withAlpha(0.85f));
+        g.setColour(Theme::textPrimary);
         g.drawText(value, kPad + labelW, y, w - labelW, kLineH, juce::Justification::centredLeft, true);
         y += kLineH;
     };
@@ -155,11 +155,11 @@ void SongDetailDialog::paint(juce::Graphics& g)
 
     // ── Separator ──────────────────────────────────────────────────────────
     y += kSepH;
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+    g.setColour(Theme::border);
     g.drawHorizontalLine(y, (float)kPad, (float)(getWidth() - kPad));
     y += 1 + kSepH;
     // ── In Playlists ───────────────────────────────────────────────────────
-    g.setColour(juce::Colours::white.withAlpha(0.85f));
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     g.drawText("In Playlists", kPad, y, w, kHeaderH, juce::Justification::centredLeft);
     y += kHeaderH;
@@ -167,7 +167,7 @@ void SongDetailDialog::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(13.0f));
     if (playlistNames.isEmpty())
     {
-        g.setColour(juce::Colours::white.withAlpha(0.35f));
+        g.setColour(Theme::textMuted);
         g.drawText("(none)", kPad + 12, y, w - 12, kItemH, juce::Justification::centredLeft);
         y += kItemH;
     }
@@ -175,7 +175,7 @@ void SongDetailDialog::paint(juce::Graphics& g)
     {
         for (const auto& name : playlistNames)
         {
-            g.setColour(juce::Colours::white.withAlpha(0.75f));
+            g.setColour(Theme::textPrimary.withAlpha(0.8f));
             g.drawText(juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2")) + "  " + name,
                        kPad + 8, y, w - 8, kItemH, juce::Justification::centredLeft);
             y += kItemH;
@@ -183,12 +183,12 @@ void SongDetailDialog::paint(juce::Graphics& g)
     }
 
     y += kSepH;
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+    g.setColour(Theme::border);
     g.drawHorizontalLine(y, (float)kPad, (float)(getWidth() - kPad));
     y += 1 + kSepH;
 
     // ── Transitions ────────────────────────────────────────────────────────
-    g.setColour(juce::Colours::white.withAlpha(0.85f));
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     g.drawText("Transitions", kPad, y, w, kHeaderH, juce::Justification::centredLeft);
     y += kHeaderH;
@@ -196,7 +196,7 @@ void SongDetailDialog::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(13.0f));
     if (transitionNames.isEmpty())
     {
-        g.setColour(juce::Colours::white.withAlpha(0.35f));
+        g.setColour(Theme::textMuted);
         g.drawText("(none saved)", kPad + 12, y, w - 12, kItemH, juce::Justification::centredLeft);
         y += kItemH;
     }
@@ -204,7 +204,7 @@ void SongDetailDialog::paint(juce::Graphics& g)
     {
         for (const auto& name : transitionNames)
         {
-            g.setColour(juce::Colours::white.withAlpha(0.75f));
+            g.setColour(Theme::textPrimary.withAlpha(0.8f));
             g.drawText(juce::String(juce::CharPointer_UTF8("\xe2\x80\xa2")) + "  " + name,
                        kPad + 8, y, w - 8, kItemH, juce::Justification::centredLeft);
             y += kItemH;
@@ -212,11 +212,11 @@ void SongDetailDialog::paint(juce::Graphics& g)
     }
 
     y += kSepH;
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+    g.setColour(Theme::border);
     g.drawHorizontalLine(y, (float)kPad, (float)(getWidth() - kPad));
     y += 1 + kSepH;
 
-    g.setColour(juce::Colours::white.withAlpha(0.85f));
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     g.drawText("Transcription", kPad, y, w, kHeaderH, juce::Justification::centredLeft);
 }

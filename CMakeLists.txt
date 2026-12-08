@@ -77,6 +77,7 @@ target_sources(SoundAdvice PRIVATE
     Source/Sidebar.h
     Source/SoundAdviceLookAndFeel.cpp
     Source/SoundAdviceLookAndFeel.h
+    Source/Theme.h
     Source/Pages/AddSongDialog.cpp
     Source/Pages/AddSongDialog.h
     Source/Pages/PickSongDialog.cpp

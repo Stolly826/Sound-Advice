@@ -15,7 +15,7 @@ public:
     void mouseEnter(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
 
-    static constexpr int kHeight = 68;
+    static constexpr int kHeight = 48;
 
 private:
     juce::String rowLabel;

@@ -1,4 +1,5 @@
 #include "SongsPage.h"
+#include "../Theme.h"
 #include "AddSongDialog.h"
 #include "SongDetailDialog.h"
 
@@ -34,7 +35,7 @@ SongsPage::SongsPage()
     }
 
     titleLabel.setText("Song Library", juce::dontSendNotification);
-    titleLabel.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+    titleLabel.setFont(Theme::pageTitleFont());
     addAndMakeVisible(titleLabel);
 
     // last sort choice comes back after a restart
@@ -48,7 +49,7 @@ SongsPage::SongsPage()
         rebuildList();
     };
     sortLabel.setJustificationType(juce::Justification::centredRight);
-    sortLabel.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.6f));
+    sortLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(sortLabel);
     addAndMakeVisible(sortBox);
 
@@ -73,7 +74,7 @@ SongsPage::SongsPage()
 
 void SongsPage::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::appBackground);
 }
 
 void SongsPage::resized()
@@ -93,7 +94,7 @@ void SongsPage::resized()
 
     int totalH = pad + NewPlaylistRow::kHeight + pad;
     for (int i = 0; i < rows.size(); ++i)
-        totalH += SongRow::kHeight + pad;
+        totalH += SongRow::kHeight; // rows sit flush, each draws its own divider
 
     // fill the viewport so drops below the last song still land
     listContainer.setSize(viewW, juce::jmax(totalH, listViewport.getHeight()));
@@ -105,7 +106,7 @@ void SongsPage::resized()
     for (auto* row : rows)
     {
         row->setBounds(4, y, rowW, SongRow::kHeight);
-        y += SongRow::kHeight + pad;
+        y += SongRow::kHeight;
     }
 }
 
@@ -284,6 +285,7 @@ void SongsPage::showAddSongDialog()
     opts.content.setOwned(content);
     opts.dialogTitle             = "New Song";
     opts.useNativeTitleBar       = false;
+    opts.dialogBackgroundColour  = Theme::panel;
     opts.resizable               = false;
     opts.componentToCentreAround = this;
     opts.launchAsync();
@@ -321,7 +323,7 @@ void SongsPage::itemDragMove(const SourceDetails& details)
     const int pad   = 8;
     const int index = getDropIndex(details.localPosition);
     const int lineY = index < rows.size()
-                    ? rows[index]->getY() - pad / 2
+                    ? rows[index]->getY()
                     : (rows.isEmpty() ? addSongRow.getBottom() : rows.getLast()->getBottom()) + pad / 2;
 
     dropIndicator.setBounds(4, lineY - 2, listContainer.getWidth() - 16, 3);
@@ -466,6 +468,7 @@ void SongsPage::showSongDetail(int index)
     opts.content.setOwned(content);
     opts.dialogTitle             = s.title;
     opts.useNativeTitleBar       = false;
+    opts.dialogBackgroundColour  = Theme::panel;
     opts.resizable               = false;
     opts.componentToCentreAround = this;
     opts.launchAsync();

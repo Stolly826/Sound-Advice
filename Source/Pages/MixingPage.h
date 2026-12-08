@@ -67,8 +67,6 @@ private:
     juce::Label      titleLabel;
     juce::TextButton playButton; // play and pause in one, the icon shows what a click will do
     juce::TextButton stopButton{ "Stop" };
-    juce::TextButton recordButton;
-    juce::TextButton recordingsButton  { "Recordings" };
 
     // Charts
     SongChartComponent chart1;
