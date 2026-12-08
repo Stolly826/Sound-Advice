@@ -1,4 +1,5 @@
 #include "PickSongDialog.h"
+#include "../Theme.h"
 
 static constexpr int kPad = 16;
 
@@ -14,7 +15,7 @@ PickSongDialog::PickSongDialog(juce::Array<Song> librarySongs)
     };
     addAndMakeVisible(addNewRow);
 
-    searchEditor.setTextToShowWhenEmpty("Search songs...", juce::Colours::grey);
+    searchEditor.setTextToShowWhenEmpty("Search songs...", Theme::textMuted);
     searchEditor.addListener(this);
     addAndMakeVisible(searchEditor);
 
@@ -29,9 +30,9 @@ PickSongDialog::PickSongDialog(juce::Array<Song> librarySongs)
 
 void PickSongDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::panel);
 
-    g.setColour(juce::Colours::white);
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
     g.drawText("Add Song", kPad, kPad, getWidth() - kPad * 2, 38, juce::Justification::centredLeft);
 }
@@ -54,7 +55,7 @@ void PickSongDialog::resized()
 
     int totalH = pad;
     for (int i = 0; i < rows.size(); ++i)
-        totalH += SongRow::kHeight + pad;
+        totalH += SongRow::kHeight; // rows sit flush with dividers, like the other lists
 
     listContainer.setSize(viewW, juce::jmax(totalH, listViewport.getHeight()));
 
@@ -62,7 +63,7 @@ void PickSongDialog::resized()
     for (auto* row : rows)
     {
         row->setBounds(4, y, rowW, SongRow::kHeight);
-        y += SongRow::kHeight + pad;
+        y += SongRow::kHeight;
     }
 }
 

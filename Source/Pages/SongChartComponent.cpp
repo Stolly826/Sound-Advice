@@ -1,4 +1,5 @@
 #include "SongChartComponent.h"
+#include "../Theme.h"
 
 // ── Wave data ─────────────────────────────────────────────────────────────────
 namespace {
@@ -11,7 +12,7 @@ namespace {
     const WaveSpec kWaves[3] = {
         { juce::Colour(0xff4c9be8), "Pitch"  },
         { juce::Colour(0xff4ecb71), "BPM"    },
-        { juce::Colour(0xffe8a14c), "Volume" },
+        { juce::Colour(0xffA855F7), "Volume" }, // Theme::purple
     };
 
     // how far the bpm line can move from the song's tempo before it hits the edge
@@ -24,6 +25,8 @@ namespace {
     static constexpr int kLegH  = 18;  // legend + time strip
 
     static constexpr int kCurveIdBase = 100; // menu result for a fade curve: 100 + curve number
+    static constexpr int kRemoveId    = 5;   // menu result for remove point
+    static constexpr float kMarkerHitPx = 5.0f; // how close a click has to be to grab a marker
 
     juce::String fmtTime(int secs)
     {
@@ -37,8 +40,15 @@ void SongChartComponent::OverlayButton::paintButton(juce::Graphics& g,
                                                      bool highlighted,
                                                      bool /*down*/)
 {
-    auto b  = getLocalBounds().toFloat().reduced(2.0f);
-    auto col = highlighted ? juce::Colours::white : juce::Colours::white.withAlpha(0.55f);
+    // same box as the other buttons: card fill, subtle border, cyan on hover
+    auto box = getLocalBounds().toFloat().reduced(0.5f);
+    g.setColour(highlighted ? Theme::card.brighter(0.08f) : Theme::card);
+    g.fillRoundedRectangle(box, 4.0f);
+    g.setColour(highlighted ? Theme::cyan.withAlpha(0.8f) : Theme::border);
+    g.drawRoundedRectangle(box, 4.0f, 1.0f);
+
+    auto b  = getLocalBounds().toFloat().reduced(3.5f);
+    auto col = highlighted ? Theme::cyan : Theme::textPrimary.withAlpha(0.8f);
     g.setColour(col);
 
     if (shape == Shape::LoopReturn)
@@ -397,11 +407,25 @@ void SongChartComponent::mouseDown(const juce::MouseEvent& e)
         menu.addItem(4, "End Fade Out",   isEditable);
     }
 
+    // clicking right on a placed marker adds a way to take it off
+    float* hitMarker = markerAt((float)e.x);
+    if (hitMarker != nullptr)
+    {
+        menu.addSeparator();
+        menu.addItem(kRemoveId, "Remove Point", isEditable);
+    }
+
     menu.showMenuAsync(
         juce::PopupMenu::Options()
             .withTargetScreenArea({ e.getScreenX(), e.getScreenY(), 1, 1 }),
-        [this, t](int result)
+        [this, t, hitMarker](int result)
         {
+            if (result == kRemoveId && hitMarker != nullptr)
+            {
+                removeMarker(hitMarker);
+                return;
+            }
+
             // picking a curve also starts the fade here, with that shape
             if (result >= kCurveIdBase)
             {
@@ -433,6 +457,33 @@ void SongChartComponent::mouseDown(const juce::MouseEvent& e)
         });
 }
 
+float* SongChartComponent::markerAt(float x)
+{
+    const auto  ca   = getChartArea();
+    float*      best = nullptr;
+    float       bestDist = kMarkerHitPx;
+
+    // the closest placed marker wins when two sit on top of each other
+    for (float* m : { &loopPoint, &startPoint, &fadeStart, &fadeEnd })
+    {
+        if (*m < 0.0f) continue;
+        const float dist = std::abs((float)ca.getX() + *m * (float)ca.getWidth() - x);
+        if (dist <= bestDist) { bestDist = dist; best = m; }
+    }
+    return best;
+}
+
+void SongChartComponent::removeMarker(float* marker)
+{
+    // half a fade does nothing, so taking off either end clears the whole fade
+    const bool isFade = marker == &fadeStart || marker == &fadeEnd;
+    if (isFade) fadeStart = fadeEnd = -1.0f;
+    else        *marker = -1.0f;
+
+    repaint();
+    if (onMarkersChanged) onMarkersChanged();
+}
+
 // ── Paint ─────────────────────────────────────────────────────────────────────
 void SongChartComponent::paint(juce::Graphics& g)
 {
@@ -440,14 +491,17 @@ void SongChartComponent::paint(juce::Graphics& g)
     const auto inner  = bounds.reduced(kBPad);
     const auto ca     = getChartArea();
 
-    // Background + border
-    g.setColour(juce::Colours::black.withAlpha(0.3f));
+    // Background + border, tinted with this deck's colour (deck 1 cyan, deck 2 purple)
+    const auto deckColour = Theme::deckColour(isNextSong);
+    g.setColour(Theme::panel);
     g.fillRoundedRectangle(bounds.toFloat(), 6.0f);
-    g.setColour(juce::Colours::white.withAlpha(0.07f));
-    g.drawRoundedRectangle(bounds.toFloat(), 6.0f, 1.0f);
+    g.setColour(deckColour.withAlpha(0.35f));
+    g.drawRoundedRectangle(bounds.toFloat().reduced(0.5f), 6.0f, 1.0f);
+    g.setColour(deckColour);
+    g.fillRoundedRectangle(bounds.toFloat().reduced(1.0f).withWidth(3.0f), 1.5f);
 
     // Song name
-    g.setColour(juce::Colours::white.withAlpha(0.85f));
+    g.setColour(deckColour);
     g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
     g.drawText(songName.isNotEmpty() ? songName : "(none)",
                inner.getX(), inner.getY(), inner.getWidth(), kNameH,
@@ -582,11 +636,11 @@ void SongChartComponent::paint(juce::Graphics& g)
     drawMarker(fadeStart,  juce::Colour(0xffFF8C00)); // orange — fade start
     drawMarker(fadeEnd,    juce::Colour(0xffFF4444)); // red   — fade end
 
-    // playhead
+    // playhead in the deck's colour
     if (playhead >= 0.0f)
     {
         const float px = cx + playhead * cw;
-        g.setColour(juce::Colours::white);
+        g.setColour(deckColour);
         g.fillRect(px - 1.0f, cy, 2.0f, ch);
     }
 
@@ -642,19 +696,9 @@ void SongChartComponent::paint(juce::Graphics& g)
         }
     }
 
-    // ── Legend (left) + time display (right) ──────────────────────────────
+    // ── Time display (bottom right) ───────────────────────────────────────
     const auto leg = inner.withTop(inner.getBottom() - kLegH);
-    g.setFont(juce::FontOptions(10.0f));
-
-    float lx = (float)leg.getX();
-    for (int wi = 0; wi < 3; ++wi)
-    {
-        g.setColour(kWaves[wi].colour.withAlpha(0.8f));
-        g.drawText(juce::String("-- ") + kWaves[wi].label,
-                   (int)lx, leg.getY(), 70, kLegH,
-                   juce::Justification::centredLeft);
-        lx += 72.0f;
-    }
+    g.setFont(Theme::monoFont(10.5f));
 
     // Time: "m:ss / m:ss" (or just "-- / --" if no duration)
     if (durationSeconds > 0)
@@ -674,7 +718,7 @@ void SongChartComponent::paint(juce::Graphics& g)
             timeStr = fmtTime(nowSecs) + " / " + total;
         }
 
-        g.setColour(juce::Colours::white.withAlpha(0.45f));
+        g.setColour(Theme::textSecondary);
         g.drawText(timeStr, leg, juce::Justification::centredRight);
     }
 }

@@ -1,11 +1,13 @@
 #include "SaveTransitionDialog.h"
+#include "../Theme.h"
 
 static constexpr int kPad = 20;
 
 SaveTransitionDialog::SaveTransitionDialog(const juce::String& existingName)
 {
     nameEditor.setText(existingName);
-    nameEditor.setTextToShowWhenEmpty("Transition name...", juce::Colours::grey);
+    nameEditor.setTextToShowWhenEmpty("Transition name...", Theme::textMuted);
+    saveButton.getProperties().set("buttonStyle", "primary");
     addAndMakeVisible(nameEditor);
 
     saveButton.onClick = [this]
@@ -30,9 +32,9 @@ SaveTransitionDialog::SaveTransitionDialog(const juce::String& existingName)
 
 void SaveTransitionDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::panel);
 
-    g.setColour(juce::Colours::white);
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
     g.drawText("Name this transition", kPad, kPad, getWidth() - kPad * 2, 32,
                juce::Justification::centredLeft);

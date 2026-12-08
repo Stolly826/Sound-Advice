@@ -1,4 +1,5 @@
 #include "PlaylistDetailPage.h"
+#include "../Theme.h"
 #include "AddSongDialog.h"
 #include "PickSongDialog.h"
 
@@ -6,11 +7,11 @@ static constexpr int kPad = 8; // gap between rows
 
 PlaylistDetailPage::PlaylistDetailPage()
 {
-    titleLabel.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+    titleLabel.setFont(Theme::pageTitleFont());
     addAndMakeVisible(titleLabel);
 
     subtitleLabel.setFont(juce::FontOptions(12.0f));
-    subtitleLabel.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.5f));
+    subtitleLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(subtitleLabel);
 
     descriptionLabel.setFont(juce::FontOptions(14.0f));
@@ -29,7 +30,7 @@ PlaylistDetailPage::PlaylistDetailPage()
         rebuildList();
         if (onPlaylistChanged) onPlaylistChanged();
     };
-    sortLabel.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.6f));
+    sortLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
     addAndMakeVisible(sortLabel);
     addAndMakeVisible(sortBox);
 
@@ -131,7 +132,7 @@ int PlaylistDetailPage::getDescriptionHeight(int width) const
 
 void PlaylistDetailPage::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::appBackground);
 }
 
 void PlaylistDetailPage::resized()
@@ -168,7 +169,7 @@ void PlaylistDetailPage::resized()
 
     int totalH = kPad + NewPlaylistRow::kHeight + kPad;
     for (int i = 0; i < rows.size(); ++i)
-        totalH += SongRow::kHeight + kPad;
+        totalH += SongRow::kHeight; // rows sit flush, each draws its own divider
     if (rows.isEmpty())
         totalH += 44; // room for the empty message
 
@@ -182,7 +183,7 @@ void PlaylistDetailPage::resized()
     for (auto* row : rows)
     {
         row->setBounds(4, y, rowW, SongRow::kHeight);
-        y += SongRow::kHeight + kPad;
+        y += SongRow::kHeight;
     }
 
     emptyStateLabel.setVisible(rows.isEmpty() && currentPlaylist != nullptr);
@@ -334,7 +335,7 @@ void PlaylistDetailPage::itemDragMove(const SourceDetails& details)
     // line in the gap above the slot or below the last row
     const int index = getDropIndex(details.localPosition);
     const int lineY = index < rows.size()
-                    ? rows[index]->getY() - kPad / 2
+                    ? rows[index]->getY()
                     : (rows.isEmpty() ? addSongRow.getBottom() : rows.getLast()->getBottom()) + kPad / 2;
 
     dropIndicator.setBounds(4, lineY - 2, listContainer.getWidth() - 16, 3);
@@ -406,6 +407,7 @@ void PlaylistDetailPage::showPickSongDialog()
     opts.content.setOwned(content);
     opts.dialogTitle             = "Add Song";
     opts.useNativeTitleBar       = false;
+    opts.dialogBackgroundColour  = Theme::panel;
     opts.resizable               = false;
     opts.componentToCentreAround = this;
     opts.launchAsync();
@@ -443,6 +445,7 @@ void PlaylistDetailPage::showAddSongDialog()
     opts.content.setOwned(content);
     opts.dialogTitle             = "Add Song";
     opts.useNativeTitleBar       = false;
+    opts.dialogBackgroundColour  = Theme::panel;
     opts.resizable               = false;
     opts.componentToCentreAround = this;
     opts.launchAsync();

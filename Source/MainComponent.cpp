@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "Theme.h"
 
 static constexpr int kSidebarWidth = 220;
 static constexpr int kMiniPlayerHeight = 64;
@@ -55,6 +56,8 @@ namespace
 MainComponent::MainComponent()
 {
     setLookAndFeel(&lookAndFeel);
+    // pop-up dialogs and alerts are separate windows, so they use the default look and feel
+    juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
     addChildComponent(sidebar);
 
@@ -65,9 +68,16 @@ MainComponent::MainComponent()
     addChildComponent(transitionsPage);
     addChildComponent(mixingPage);
 
+    // the pages were built before the look and feel was attached, so let them restyle
+    // (slider value boxes are only styled when created)
+    sendLookAndFeelChange();
+
     miniTrackLabel.setText("Nothing playing", juce::dontSendNotification);
     miniTrackLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     addAndMakeVisible(miniTrackLabel);
+    // appearance only: round icon button, the icon follows the Play / Pause text
+    miniPlaybackButton.getProperties().set("buttonStyle", "round");
+    miniPlaybackButton.getProperties().set("iconShape", "playPauseText");
     addAndMakeVisible(miniPlaybackButton);
     miniProgressSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     miniProgressSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -79,7 +89,8 @@ MainComponent::MainComponent()
     };
     addAndMakeVisible(miniProgressSlider);
     miniTimeLabel.setJustificationType(juce::Justification::centredRight);
-    miniTimeLabel.setFont(juce::FontOptions(12.0f));
+    miniTimeLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+    SoundAdviceLookAndFeel::useFont(miniTimeLabel, juce::Font::getDefaultMonospacedFontName(), 12.0f);
     miniTimeLabel.setText("0:00 / 0:00", juce::dontSendNotification);
     addAndMakeVisible(miniTimeLabel);
 
@@ -309,6 +320,7 @@ MainComponent::~MainComponent()
         timerCallback(); //dont lose a slider change made right before closing
 
     sidebar.setPageContent(nullptr);
+    juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     setLookAndFeel(nullptr);
 }
 
@@ -425,6 +437,18 @@ void MainComponent::updateMiniPlayer()
         miniProgressSlider.setValue(position, juce::dontSendNotification);
     miniTimeLabel.setText(formatPlaybackTime(position) + " / " + formatPlaybackTime(duration),
                           juce::dontSendNotification);
+
+    // fade the bar back while nothing is playing or paused so it doesn't pull focus
+    const bool active = ready && (audioEngine.isPlaying() || audioEngine.isPaused());
+    if (active != miniPlayerActive)
+    {
+        miniPlayerActive = active;
+        const float alpha = active ? 1.0f : 0.45f;
+        for (auto* c : { (juce::Component*)&miniTrackLabel, (juce::Component*)&miniPlaybackButton,
+                         (juce::Component*)&miniProgressSlider, (juce::Component*)&miniTimeLabel })
+            c->setAlpha(alpha);
+        repaint(0, getHeight() - kMiniPlayerHeight, getWidth(), kMiniPlayerHeight);
+    }
 }
 
 void MainComponent::showPlaylistDetail(Playlist* playlist)
@@ -479,11 +503,19 @@ void MainComponent::showPage(juce::Component& page)
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::appBackground);
     const int playerTop = getHeight() - kMiniPlayerHeight;
-    g.setColour(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId).darker(0.18f));
+    // the bar is see-through while nothing is playing, solid once a song is going
+    const float strength = miniPlayerActive ? 1.0f : 0.4f;
+    g.setColour(Theme::panel.withAlpha(strength));
     g.fillRect(0, playerTop, getWidth(), kMiniPlayerHeight);
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+
+    // thin top edge with a faint cyan glow fading down into the bar
+    juce::ColourGradient glow(Theme::cyan.withAlpha(0.10f * strength), 0.0f, (float)playerTop,
+                              Theme::cyan.withAlpha(0.0f), 0.0f, (float)playerTop + 10.0f, false);
+    g.setGradientFill(glow);
+    g.fillRect(0, playerTop, getWidth(), 10);
+    g.setColour(Theme::cyan.withAlpha(0.35f * strength));
     g.drawHorizontalLine(playerTop, 0.0f, static_cast<float>(getWidth()));
 }
 
@@ -503,7 +535,7 @@ void MainComponent::resized()
                      (juce::Component*)&mixingPage })
         p->setBounds(area);
 
-    miniPlaybackButton.setBounds(playerArea.removeFromLeft(68));
+    miniPlaybackButton.setBounds(playerArea.removeFromLeft(68).withSizeKeepingCentre(44, 44));
     playerArea.removeFromLeft(10);
     miniTrackLabel.setBounds(playerArea.removeFromLeft(240));
     playerArea.removeFromLeft(12);

@@ -54,6 +54,7 @@ private:
     juce::Label miniTimeLabel;
     Song currentSong;
     bool hasCurrentSong = false;
+    bool miniPlayerActive = true; // appearance only: the bar fades back while nothing is playing
 
     // the mini player refreshes on its own timer, the inherited Timer is the settings save
     struct MiniPlayerTimer : public juce::Timer

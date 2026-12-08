@@ -1,4 +1,5 @@
 #include "NewPlaylistDialog.h"
+#include "../Theme.h"
 
 static constexpr int kPad  = 20;
 static constexpr int kSepH = 10; // gap on each side of a separator line
@@ -7,6 +8,12 @@ NewPlaylistDialog::NewPlaylistDialog(const juce::StringArray& existingGroups, co
     : editing(toEdit != nullptr)
 {
     nameEditor.setReturnKeyStartsNewLine(false);
+    for (auto* l : { &nameLabel, &groupLabel, &descLabel })
+    {
+        l->setFont(juce::FontOptions(12.0f));
+        l->setColour(juce::Label::textColourId, Theme::textSecondary);
+    }
+    createButton.getProperties().set("buttonStyle", "primary");
     addAndMakeVisible(nameLabel);
     addAndMakeVisible(nameEditor);
 
@@ -18,7 +25,7 @@ NewPlaylistDialog::NewPlaylistDialog(const juce::StringArray& existingGroups, co
     addAndMakeVisible(groupBox);
 
     imageFilename.setText("No image selected", juce::dontSendNotification);
-    imageFilename.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.4f));
+    imageFilename.setColour(juce::Label::textColourId, Theme::textMuted);
     imageButton.onClick = [this] { onImageClicked(); };
     addAndMakeVisible(imageButton);
     addAndMakeVisible(imageFilename);
@@ -55,31 +62,31 @@ NewPlaylistDialog::NewPlaylistDialog(const juce::StringArray& existingGroups, co
 
 void NewPlaylistDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::panel);
 
     const int w = getWidth() - kPad * 2;
 
     // Title
-    g.setColour(juce::Colours::white);
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
     g.drawText(editing ? "Edit Playlist" : "New Playlist", kPad, kPad, w, 38, juce::Justification::centredLeft);
 
     // Separator after name and group fields
     // kPad + title(42) + 2 x (label(18) + editor(28) + gap(8)) + sepGap(kSepH)
     const int sep1Y = kPad + 42 + (18 + 28 + 8) * 2 + kSepH;
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+    g.setColour(Theme::border);
     g.drawHorizontalLine(sep1Y, (float)kPad, (float)(getWidth() - kPad));
 
     // IMAGE section header sep1Y + 1 + kSepH lines up with resized()
     const int imageHeaderY = sep1Y + 1 + kSepH;
-    g.setColour(juce::Colours::white.withAlpha(0.4f));
+    g.setColour(Theme::textMuted);
     g.setFont(juce::FontOptions(11.0f));
     g.drawText("IMAGE", kPad, imageHeaderY, w, 16, juce::Justification::centredLeft);
 
     // Separator after image section
     // imageHeaderY + header(16) + gap(6) + button(40) + gap(6) + filename(22) + sepGap
     const int sep2Y = imageHeaderY + 16 + 6 + 40 + 6 + 22 + kSepH;
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+    g.setColour(Theme::border);
     g.drawHorizontalLine(sep2Y, (float)kPad, (float)(getWidth() - kPad));
 }
 
@@ -144,8 +151,7 @@ void NewPlaylistDialog::onImageClicked()
                 selectedImage     = juce::ImageFileFormat::loadFrom(result);
                 selectedImageFile = result; // library copies it when saved
                 imageFilename.setText(result.getFileName(), juce::dontSendNotification);
-                imageFilename.setColour(juce::Label::textColourId,
-                                        juce::Colours::white.withAlpha(0.85f));
+                imageFilename.setColour(juce::Label::textColourId, Theme::textPrimary);
             }
         });
 }

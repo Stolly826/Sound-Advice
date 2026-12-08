@@ -1,4 +1,5 @@
 #include "PlaylistsPage.h"
+#include "../Theme.h"
 #include "NewPlaylistDialog.h"
 
 static constexpr int kHeaderH = 28; // group header height
@@ -18,7 +19,7 @@ PlaylistsPage::PlaylistsPage()
     }
 
     titleLabel.setText("Playlists", juce::dontSendNotification);
-    titleLabel.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+    titleLabel.setFont(Theme::pageTitleFont());
     addAndMakeVisible(titleLabel);
 
     listViewport.setViewedComponent(&listContainer, false);
@@ -72,7 +73,7 @@ void PlaylistsPage::seedDemoPlaylists()
 
 void PlaylistsPage::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::appBackground);
 }
 
 void PlaylistsPage::resized()
@@ -87,8 +88,9 @@ void PlaylistsPage::resized()
     const int pad   = 8;
 
     int totalH = pad + NewPlaylistRow::kHeight + pad;
+    // rows sit flush and draw their own dividers, group headers keep a gap above them
     for (const auto& item : layoutItems)
-        totalH += item.second + pad;
+        totalH += item.second + (dynamic_cast<PlaylistRow*>(item.first) != nullptr ? 0 : pad);
 
     listContainer.setSize(viewW, totalH);
 
@@ -100,7 +102,7 @@ void PlaylistsPage::resized()
     for (const auto& item : layoutItems)
     {
         item.first->setBounds(4, y, rowW, item.second);
-        y += item.second + pad;
+        y += item.second + (dynamic_cast<PlaylistRow*>(item.first) != nullptr ? 0 : pad);
     }
 }
 
@@ -141,7 +143,7 @@ void PlaylistsPage::rebuildList()
         {
             auto* header = groupHeaders.add(new juce::Label({}, group.isEmpty() ? "Other" : group));
             header->setFont(juce::FontOptions(13.0f, juce::Font::bold));
-            header->setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.55f));
+            header->setColour(juce::Label::textColourId, Theme::textMuted);
             header->setJustificationType(juce::Justification::bottomLeft);
             listContainer.addAndMakeVisible(header);
             layoutItems.push_back({ header, kHeaderH });
@@ -302,6 +304,7 @@ void PlaylistsPage::showNewPlaylistDialog()
     opts.content.setOwned(content);
     opts.dialogTitle             = "New Playlist";
     opts.useNativeTitleBar       = false;
+    opts.dialogBackgroundColour  = Theme::panel;
     opts.resizable               = false;
     opts.componentToCentreAround = this;
     opts.launchAsync();
@@ -342,6 +345,7 @@ void PlaylistsPage::showEditDialog(Playlist* playlist, juce::Component* centreAr
     opts.content.setOwned(content);
     opts.dialogTitle             = "Edit Playlist";
     opts.useNativeTitleBar       = false;
+    opts.dialogBackgroundColour  = Theme::panel;
     opts.resizable               = false;
     opts.componentToCentreAround = centreAround != nullptr ? centreAround : this;
     opts.launchAsync();

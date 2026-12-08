@@ -1,4 +1,5 @@
 #include "AddSongDialog.h"
+#include "../Theme.h"
 #include "../SongAnalysis.h"
 
 static constexpr int kPad   = 20;
@@ -7,24 +8,29 @@ static constexpr int kLineH = 22;
 AddSongDialog::AddSongDialog()
 {
     fileNameLabel.setText("No file selected", juce::dontSendNotification);
-    fileNameLabel.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.4f));
+    fileNameLabel.setColour(juce::Label::textColourId, Theme::textMuted);
     addAndMakeVisible(fileNameLabel);
 
     chooseFileButton.onClick = [this] { onChooseFile(); };
     addAndMakeVisible(chooseFileButton);
 
     imageFilename.setText("No image selected", juce::dontSendNotification);
-    imageFilename.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.4f));
+    imageFilename.setColour(juce::Label::textColourId, Theme::textMuted);
     addAndMakeVisible(imageFilename);
 
     imageButton.onClick = [this] { onChooseImage(); };
     addAndMakeVisible(imageButton);
 
     for (auto* l : { &titleLabel, &artistLabel, &albumLabel, &genreLabel, &bpmLabel })
+    {
+        l->setFont(juce::FontOptions(12.0f));
+        l->setColour(juce::Label::textColourId, Theme::textSecondary);
         addAndMakeVisible(l);
+    }
+    addButton.getProperties().set("buttonStyle", "primary");
 
     bpmEditor.setInputRestrictions(6, "0123456789.");
-    bpmEditor.setTextToShowWhenEmpty("Detected from the file, or type it in", juce::Colours::grey);
+    bpmEditor.setTextToShowWhenEmpty("Detected from the file, or type it in", Theme::textMuted);
 
     for (auto* e : { &titleEditor, &artistEditor, &albumEditor, &genreEditor, &bpmEditor })
     {
@@ -46,26 +52,26 @@ AddSongDialog::AddSongDialog()
 
 void AddSongDialog::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::panel);
 
     const int w = getWidth() - kPad * 2;
 
     // Title
-    g.setColour(juce::Colours::white);
+    g.setColour(Theme::textPrimary);
     g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
     g.drawText("Add Song", kPad, kPad, w, 38, juce::Justification::centredLeft);
 
     // Section header
-    g.setColour(juce::Colours::white.withAlpha(0.4f));
+    g.setColour(Theme::textMuted);
     g.setFont(juce::FontOptions(11.0f));
     g.drawText("AUDIO FILE", kPad, kPad + 46, w, 16, juce::Justification::centredLeft);
 
     // separators and the IMAGE header line up with resized()
-    g.setColour(juce::Colours::grey.withAlpha(0.35f));
+    g.setColour(Theme::border);
     g.drawHorizontalLine(separator1Y, (float)kPad, (float)(getWidth() - kPad));
     g.drawHorizontalLine(separator2Y, (float)kPad, (float)(getWidth() - kPad));
 
-    g.setColour(juce::Colours::white.withAlpha(0.4f));
+    g.setColour(Theme::textMuted);
     g.setFont(juce::FontOptions(11.0f));
     g.drawText("IMAGE", kPad, imageHeaderY, w, 16, juce::Justification::centredLeft);
 }
@@ -156,7 +162,7 @@ void AddSongDialog::onChooseImage()
             selectedImage     = image;
             selectedImageFile = result; // library copies it when the song is added
             imageFilename.setText(result.getFileName(), juce::dontSendNotification);
-            imageFilename.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.85f));
+            imageFilename.setColour(juce::Label::textColourId, Theme::textPrimary);
         });
 }
 
@@ -164,8 +170,7 @@ void AddSongDialog::onFileChosen(const juce::File& file)
 {
     selectedFile = file;
     fileNameLabel.setText(file.getFileName(), juce::dontSendNotification);
-    fileNameLabel.setColour(juce::Label::textColourId,
-                            juce::Colours::white.withAlpha(0.85f));
+    fileNameLabel.setColour(juce::Label::textColourId, Theme::textPrimary);
 
     // FRONTEND/BACKEND INTEGRATION: Pre-fill the form from the file's own details
     if (readSongDetails)
@@ -181,7 +186,7 @@ void AddSongDialog::onFileChosen(const juce::File& file)
     // no bpm tag so work it out from the audio, takes about a second so it runs in the background
     if (bpmEditor.isEmpty())
     {
-        bpmEditor.setTextToShowWhenEmpty("Detecting...", juce::Colours::grey);
+        bpmEditor.setTextToShowWhenEmpty("Detecting...", Theme::textMuted);
         juce::Component::SafePointer<AddSongDialog> safeThis(this);
         SongAnalyser::Service::getInstance()->request(file.getFullPathName(),
             [safeThis, file](std::shared_ptr<const SongAnalysis> result)
@@ -191,7 +196,7 @@ void AddSongDialog::onFileChosen(const juce::File& file)
                     return;
 
                 safeThis->bpmEditor.setTextToShowWhenEmpty("Detected from the file, or type it in",
-                                                           juce::Colours::grey);
+                                                           Theme::textMuted);
                 // dont overwrite something the user typed while waiting
                 if (result != nullptr && safeThis->bpmEditor.isEmpty())
                     safeThis->bpmEditor.setText(formatSongBpm(result->songBpm));

@@ -30,7 +30,7 @@ public:
     void mouseEnter(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
 
-    static constexpr int kHeight = 56;
+    static constexpr int kHeight = 48;
 
 private:
     class TrashButton : public juce::Button
@@ -51,19 +51,17 @@ private:
     juce::Label durationLabel;
     TrashButton trashButton;
 
-    static void drawMusicNote(juce::Graphics& g, juce::Rectangle<float> area, juce::Colour colour);
-
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SongRow)
 };
 
-// white line showing where a dragged song will land in a list of SongRows
+// cyan line showing where a dragged song will land in a list of SongRows
 class SongDropIndicator : public juce::Component
 {
 public:
     SongDropIndicator() { setInterceptsMouseClicks(false, false); }
     void paint(juce::Graphics& g) override
     {
-        g.setColour(juce::Colours::white);
+        g.setColour(juce::Colour(0xff22D3EE)); // Theme::cyan
         g.fillRoundedRectangle(getLocalBounds().toFloat(), 1.5f);
     }
 };

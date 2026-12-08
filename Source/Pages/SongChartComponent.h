@@ -103,6 +103,10 @@ private:
     static constexpr double kDefaultFadeSeconds = 8.0;
     void completeFade(bool placedStart); // fills in the other end of a fade
 
+    // the placed marker under this x (component coords), or nullptr if none is close enough
+    float* markerAt(float x);
+    void   removeMarker(float* marker);
+
     OverlayButton      loopReturnButton { OverlayButton::Shape::LoopReturn };
     OverlayButton      skipButton       { OverlayButton::Shape::Skip };
     OverlayButton      previousButton   { OverlayButton::Shape::Previous };

@@ -1,4 +1,5 @@
 #include "MixingPage.h"
+#include "../Theme.h"
 
 static constexpr int kPad       = 16;
 static constexpr int kChartH    = 165;
@@ -30,7 +31,7 @@ static float fadeInEndOrMatch(float inStart, float inEnd, float outStart, float 
 MixingPage::MixingPage()
 {
     titleLabel.setText("Mixing", juce::dontSendNotification);
-    titleLabel.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+    titleLabel.setFont(Theme::pageTitleFont());
     addAndMakeVisible(titleLabel);
 
     playButton.setButtonText("");
@@ -72,11 +73,6 @@ MixingPage::MixingPage()
         };
     addAndMakeVisible(stopButton);
 
-    recordButton.setButtonText("");
-    recordButton.getProperties().set("iconShape", "record");
-    addAndMakeVisible(recordButton);
-
-    addAndMakeVisible(recordingsButton);
     chart2.setIsNextSong(true);
     chart1.onJumpTo = [this](float t) { jumpTo(t); };
     chart1.onSkip   = [this] { skipToNext(); };
@@ -102,12 +98,18 @@ MixingPage::MixingPage()
     for (auto* l : { &controlsHeader, &eqHeader })
     {
         l->setFont(juce::FontOptions(11.0f));
-        l->setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.4f));
+        l->setColour(juce::Label::textColourId, Theme::textMuted);
         addAndMakeVisible(l);
     }
 
     // pick which song the sliders change
     controllingLabel.setFont(juce::FontOptions(12.0f));
+    controllingLabel.setColour(juce::Label::textColourId, Theme::textSecondary);
+    // appearance only: the two deck buttons join into one pill, the active half fills with its deck colour
+    deck1Button.getProperties().set("segmentColour", (int) Theme::cyan.getARGB());
+    deck2Button.getProperties().set("segmentColour", (int) Theme::purple.getARGB());
+    deck1Button.setConnectedEdges(juce::Button::ConnectedOnRight);
+    deck2Button.setConnectedEdges(juce::Button::ConnectedOnLeft);
     addAndMakeVisible(controllingLabel);
     for (auto* b : { &deck1Button, &deck2Button })
     {
@@ -124,6 +126,7 @@ MixingPage::MixingPage()
                      &trebleLabel, &midsLabel, &bassLabel })
     {
         l->setFont(juce::FontOptions(12.0f));
+        l->setColour(juce::Label::textColourId, Theme::textPrimary.withAlpha(0.8f));
         addAndMakeVisible(l);
     }
 
@@ -499,6 +502,10 @@ void MixingPage::updateDeckButtons()
     deck2Button.setEnabled(next != nullptr);
     deck1Button.setToggleState(controlledDeck == 0, juce::dontSendNotification);
     deck2Button.setToggleState(controlledDeck == 1, juce::dontSendNotification);
+
+    // sliders take the colour of the song they control: song 1 cyan, song 2 purple
+    for (auto* s : songSliders)
+        s->setColour(juce::Slider::trackColourId, Theme::deckColour(controlledDeck == 1));
 }
 
 SongSettings MixingPage::getSliderSettings() const
@@ -610,11 +617,11 @@ void MixingPage::saveMixMarkers()
 
 void MixingPage::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillAll(Theme::appBackground);
 
     if (sepY > 0)
     {
-        g.setColour(juce::Colours::grey.withAlpha(0.3f));
+        g.setColour(Theme::border);
         g.drawHorizontalLine(sepY, (float)kPad, (float)(getWidth() - kPad));
     }
 }
@@ -629,21 +636,18 @@ void MixingPage::resized()
     titleLabel.setBounds(area.removeFromTop(32));
     area.removeFromTop(6);
 
-    // Button row: [▶] [●] ........... [Recordings]
+    // Button row: [▶] [Stop]
     {
         auto row = area.removeFromTop(30);
-        playButton.setBounds      (row.removeFromLeft(32).withSizeKeepingCentre(32, 30));
+        playButton.setBounds(row.removeFromLeft(32).withSizeKeepingCentre(32, 30));
         row.removeFromLeft(6);
         stopButton.setBounds(row.removeFromLeft(50));
-        row.removeFromLeft(6);
-        recordButton.setBounds    (row.removeFromLeft(32).withSizeKeepingCentre(32, 30));
-        recordingsButton.setBounds(row.removeFromRight(96).withSizeKeepingCentre(96, 28));
     }
     area.removeFromTop(8);
 
     // The charts give up height first so every slider row stays on screen
     const int controlsH = 24 + 8 + 18 + 8 + 4 * kSliderH + 3 * kSliderGap;
-    const int gapsH     = 6 + 26 + 6 + kSepGap + 1 + kSepGap;
+    const int gapsH     = 6 + 30 + 6 + kSepGap + 1 + kSepGap;
     const int chartH    = juce::jmin(kChartH, (area.getHeight() - controlsH - gapsH) / 2);
 
     // Chart 1
@@ -652,7 +656,7 @@ void MixingPage::resized()
 
     // Transition Presets button — right-aligned in the gap row
     {
-        auto row = area.removeFromTop(26);
+        auto row = area.removeFromTop(30); // same height as the play and stop buttons
 
         transitionPresetsButton.setBounds(row.removeFromRight(162));
 
@@ -680,8 +684,7 @@ void MixingPage::resized()
         controllingLabel.setBounds(row.removeFromLeft(kLabelW + 14));
         const int deckW = juce::jmin(240, (row.getWidth() - 8) / 2);
         deck1Button.setBounds(row.removeFromLeft(deckW));
-        row.removeFromLeft(8);
-        deck2Button.setBounds(row.removeFromLeft(deckW));
+        deck2Button.setBounds(row.removeFromLeft(deckW)); // joined to deck 1 as one segmented control
     }
     area.removeFromTop(8);
 

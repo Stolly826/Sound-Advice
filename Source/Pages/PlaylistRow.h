@@ -19,7 +19,7 @@ public:
     void mouseEnter(const juce::MouseEvent& e) override;
     void mouseExit(const juce::MouseEvent& e) override;
 
-    static constexpr int kHeight = 68;
+    static constexpr int kHeight = 56;
 
 private:
     // Button that draws a trash-can icon instead of text.
@@ -35,8 +35,6 @@ private:
     juce::Label nameLabel;
     juce::Label dateLabel;
     TrashButton trashButton;
-
-    static void drawMusicNote(juce::Graphics& g, juce::Rectangle<float> area, juce::Colour colour);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PlaylistRow)
 };
