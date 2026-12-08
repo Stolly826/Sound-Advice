@@ -9,17 +9,120 @@
 namespace
 {
     constexpr double kWhisperSampleRate = 16000.0;
+    constexpr juce::int64 kWhisperModelSize = 77691713;
+    // Pin the model revision and size so incomplete or changed downloads are rejected.
+    constexpr char kWhisperModelUrl[] =
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/"
+        "5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin";
+
+    juce::File getWhisperModelFile()
+    {
+        return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+            .getChildFile("SoundAdvice").getChildFile("models").getChildFile("ggml-tiny.bin");
+    }
+
+    bool isValidWhisperModel(const juce::File& file)
+    {
+        if (!file.existsAsFile()
+            || file.getSize() != kWhisperModelSize)
+            return false;
+
+        auto input = file.createInputStream();
+        return input != nullptr && input->readInt() == 0x67676d6c;
+    }
+
+    juce::Result ensureWhisperModel(const juce::File& modelFile)
+    {
+        if (isValidWhisperModel(modelFile))
+            return juce::Result::ok();
+
+        const auto directoryResult = modelFile.getParentDirectory().createDirectory();
+        if (directoryResult.failed())
+            return juce::Result::fail("The Whisper model folder could not be created.");
+
+        const auto temporaryFile = modelFile.getSiblingFile(modelFile.getFileName() + ".download");
+        if (temporaryFile.existsAsFile() && !temporaryFile.deleteFile())
+            return juce::Result::fail("An incomplete Whisper model download could not be removed.");
+
+        int httpStatus = 0;
+        const auto options = juce::URL::InputStreamOptions(juce::URL::ParameterHandling::inAddress)
+            .withConnectionTimeoutMs(30000)
+            .withStatusCode(&httpStatus);
+        auto input = juce::URL(kWhisperModelUrl).createInputStream(options);
+        if (input == nullptr)
+            return juce::Result::fail(
+                "The Whisper model could not be downloaded. Check your internet connection and try again.");
+        if (httpStatus != 200)
+            return juce::Result::fail("The Whisper model download failed (HTTP "
+                                      + juce::String(httpStatus) + ").");
+
+        juce::Result transferResult = juce::Result::ok();
+        {
+            juce::FileOutputStream output(temporaryFile);
+            if (!output.openedOk())
+                return juce::Result::fail("The Whisper model could not be saved to the app data folder.");
+
+            char buffer[64 * 1024];
+            juce::int64 downloadedBytes = 0;
+            while (!input->isExhausted())
+            {
+                const int bytesRead = input->read(buffer, static_cast<int>(sizeof(buffer)));
+                if (bytesRead <= 0)
+                    break;
+
+                downloadedBytes += bytesRead;
+                if (downloadedBytes > kWhisperModelSize)
+                {
+                    transferResult = juce::Result::fail("The downloaded Whisper model has an unexpected size.");
+                    break;
+                }
+
+                if (!output.write(buffer, static_cast<size_t>(bytesRead)))
+                {
+                    transferResult = juce::Result::fail("The Whisper model could not be written to disk.");
+                    break;
+                }
+            }
+
+            output.flush();
+            if (transferResult.wasOk() && output.getStatus().failed())
+                transferResult = juce::Result::fail("The Whisper model could not be written to disk.");
+            if (transferResult.wasOk() && downloadedBytes != kWhisperModelSize)
+                transferResult = juce::Result::fail("The downloaded Whisper model is incomplete.");
+        }
+
+        if (transferResult.failed())
+        {
+            temporaryFile.deleteFile();
+            return transferResult;
+        }
+
+        if (!isValidWhisperModel(temporaryFile))
+        {
+            temporaryFile.deleteFile();
+            return juce::Result::fail("The downloaded Whisper model is incomplete or invalid.");
+        }
+
+        if (!temporaryFile.moveFileTo(modelFile))
+        {
+            temporaryFile.deleteFile();
+            return juce::Result::fail("The Whisper model could not be installed in the app data folder.");
+        }
+
+        return juce::Result::ok();
+    }
 }
 
 juce::Result LocalTranscriber::transcribe(const juce::File& audioFile,
-                                          const juce::File& modelFile,
                                           juce::String& transcript)
 {
     if (!audioFile.existsAsFile())
         return juce::Result::fail("The song's audio file could not be found.");
 
-    if (!modelFile.existsAsFile())
-        return juce::Result::fail("The selected Whisper model file could not be found.");
+    const auto modelFile = getWhisperModelFile();
+    const auto modelResult = ensureWhisperModel(modelFile);
+    if (modelResult.failed())
+        return modelResult;
 
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
