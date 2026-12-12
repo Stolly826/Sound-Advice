@@ -4,14 +4,16 @@ Personal DJ software for beginners.
 
 MixForge lets someone with no DJ experience import their own music, build playlists and blend songs together with smooth transitions. It is built for casual users, not for professional DJs, so the controls aim to be simple enough to learn in a few minutes.
 
-## Download & Install
+## Download
 
-Get the latest installer from the [Releases page](../../releases/latest):
+**[⬇ Download for Windows](https://github.com/Stolly826/Sound-Advice/releases/latest/download/MixForge-1.0.0-Windows-x64-Setup.exe)** (Windows 10/11, 64-bit)
 
-- **Windows 10/11 (64-bit):** download `MixForge-<version>-Windows-x64-Setup.exe` and run it. If SmartScreen appears, click **More info**, then **Run anyway**.
-- **macOS 11+ (Apple Silicon or Intel):** download `MixForge-<version>-macOS-universal.dmg`, open it and drag **MixForge** to **Applications**. The first time, right-click MixForge and choose **Open**, then **Open** again (the app isn't notarized).
+**[⬇ Download for macOS](https://github.com/Stolly826/Sound-Advice/releases/latest/download/MixForge-1.0.0-macOS-universal.dmg)** (macOS 11+, Apple Silicon or Intel)
 
-Install steps and known limitations are in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+- **Windows:** run the installer. If SmartScreen appears, click **More info**, then **Run anyway**.
+- **macOS:** open the `.dmg` and drag **MixForge** to **Applications**. The first time, right-click MixForge and choose **Open**, then **Open** again (the app isn't notarized).
+
+Release notes and known limitations are on the [Releases page](https://github.com/Stolly826/Sound-Advice/releases/latest) and in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Features
 
