@@ -1,0 +1,99 @@
+# Builds the MixForge installers (Windows .exe via NSIS, macOS .dmg) and, for a
+# pushed v* tag, publishes them as a GitHub Release with RELEASE_NOTES.md as the body.
+#
+# JUCE, whisper.cpp and TagLib are downloaded by CMake's FetchContent during
+# configure (see CMakeLists.txt), so no submodules are needed here.
+
+name: Release installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            artifact: MixForge-Windows-installer
+            package: build/MixForge-*-Setup.exe
+          - name: macOS
+            os: macos-latest
+            artifact: MixForge-macOS-dmg
+            package: build/MixForge-*.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Same CMake version the team builds with locally.
+      - name: Set up CMake 3.31.3
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: "3.31.3"
+
+      - name: Install NSIS (if missing)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nsisDir = "${env:ProgramFiles(x86)}\NSIS"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path "$nsisDir\makensis.exe")) {
+            choco install nsis -y --no-progress
+          }
+          if (Test-Path "$nsisDir\makensis.exe") { Add-Content $env:GITHUB_PATH $nsisDir }
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Package
+        working-directory: build
+        run: cpack -C Release
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.package }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out (for RELEASE_NOTES.md)
+        uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MixForge ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/*.exe
+            dist/*.dmg
+          fail_on_unmatched_files: true
