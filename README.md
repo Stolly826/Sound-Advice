@@ -1,10 +1,66 @@
-# Sound-Advice
-Personal DJ software
+# MixForge (Sound Advice)
 
-## Playback and transcription
+Personal DJ software for beginners.
 
-The compact player stays visible at the bottom of the window while navigating between pages. It shows the current track and playback progress, and lets you pause, resume, or seek.
+MixForge lets someone with no DJ experience import their own music, build playlists and blend songs together with smooth transitions. It is built for casual users, not for professional DJs, so the controls aim to be simple enough to learn in a few minutes.
 
-Song transcription runs locally through whisper.cpp; audio is not uploaded. The first time you choose **Transcribe audio**, Sound Advice automatically downloads the multilingual Whisper tiny model (about 75 MiB) from [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) and stores it in the user's application data folder. An internet connection is required for this first download; subsequent transcriptions use the cached model.
+## Features
 
-Transcripts are scanned for the English terms shown by **Explicit word list** on a playlist. Matching songs are labeled **EXPLICIT**, and **Hide explicit** filters them out of the playlist and its navigation sidebar.
+- **Music library**: import MP3 and WAV files. Each song can have a title, artist, genre and cover image, and duplicate uploads are caught. Sort the library by title, artist, genre, date added or BPM.
+- **Automatic BPM detection**: songs are analyzed for tempo when they are imported.
+- **Playlists**: create named playlists with descriptions, drag songs in from the library and reorder them, even while a song is playing.
+- **Live mixing**: adjust volume, gain, pitch, speed and EQ while a song plays. You can also scratch, set loop points and skip to the previous or next song. A graph shows the song's volume, BPM and pitch over time.
+- **Transitions**: blend one song into the next with five fade curves (Default, Linear, Exponential, Logarithmic and Constant Power). Each song has its own controls during the overlap, and transitions can be saved as presets.
+- **Explicit lyric filter**: songs are transcribed on your computer, and any song containing a word from the explicit word list is labeled **EXPLICIT**. You can hide these songs or remove them from a playlist.
+- **Mini player**: a player bar stays at the bottom of the window on every page and shows the current song and its progress. It also lets you pause, resume and seek.
+
+## Usage
+
+1. **Add songs.** Open **Songs** and choose **New Song**, or drag an MP3 or WAV file into the window.
+2. **Make a playlist.** Open **Playlists**, choose **New Playlist**, give it a name and drag songs in from the library.
+3. **Mix.** Play a playlist to open the mixing page, then use the sliders to change the song that is playing now and the song fading in next.
+4. **Create a transition.** Open **Transitions** and pick the outgoing and incoming songs. Mark where the fade starts and ends, choose a fade curve, then save it.
+5. **Edit markers.** To remove a loop or transition point, right-click it on the song's graph and choose **Remove Point**.
+
+### Transcription
+
+Song transcription runs locally through [whisper.cpp](https://github.com/ggerganov/whisper.cpp), so your audio is never uploaded. The first time you choose **Transcribe audio**, MixForge downloads the multilingual Whisper tiny model (about 75 MiB) from [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) and saves it in your application data folder. That first download needs an internet connection, and later transcriptions use the saved model.
+
+Transcripts are checked against the English terms shown by **Explicit word list** on a playlist. Matching songs are labeled **EXPLICIT**, and **Hide explicit** removes them from the playlist and its sidebar.
+
+## Requirements
+
+- **Windows 10 or 11.** MixForge was developed and tested on Windows.
+- **Speakers or headphones.**
+- **An internet connection** for the first build, which downloads the dependencies, and for the first transcription.
+
+To build from source you also need:
+
+- **CMake 3.22** or newer
+- **A C++ compiler**, such as Visual Studio 2022 with the "Desktop development with C++" workload
+- **Git**
+
+CMake downloads the libraries automatically: [JUCE](https://github.com/juce-framework/JUCE) 9.0.3, [whisper.cpp](https://github.com/ggerganov/whisper.cpp) 1.7.6 and [TagLib](https://github.com/taglib/taglib) 2.0.2.
+
+## Building
+
+```bash
+git clone https://github.com/Stolly826/Sound-Advice.git
+cd Sound-Advice
+cmake -B build
+cmake --build build --config Release
+```
+
+If you already have JUCE cloned, you can skip its download:
+
+```bash
+cmake -B build -DFETCHCONTENT_SOURCE_DIR_JUCE=C:/path/to/JUCE
+```
+
+## Release notes
+
+See [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
