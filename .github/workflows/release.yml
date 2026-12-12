@@ -35,10 +35,12 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      # Same CMake version the team builds with locally.
+      # macOS: same CMake version the team uses. Windows uses the runner's own (newer)
+      # CMake, because an older CMake may not recognise the runner's Visual Studio version.
       - name: Set up CMake 3.31.3
+        if: runner.os == 'macOS'
         uses: jwlawson/actions-setup-cmake@v2
         with:
           cmake-version: "3.31.3"
@@ -47,17 +49,32 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $nsisDir = "${env:ProgramFiles(x86)}\NSIS"
-          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path "$nsisDir\makensis.exe")) {
+          $candidates = @("${env:ProgramFiles(x86)}\NSIS", "$env:ProgramFiles\NSIS")
+          $nsisDir = $candidates | Where-Object { Test-Path "$_\makensis.exe" } | Select-Object -First 1
+          if (-not $nsisDir -and -not (Get-Command makensis -ErrorAction SilentlyContinue)) {
             choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "NSIS install failed (choco exit $LASTEXITCODE)" }
+            $nsisDir = $candidates | Where-Object { Test-Path "$_\makensis.exe" } | Select-Object -First 1
           }
-          if (Test-Path "$nsisDir\makensis.exe") { Add-Content $env:GITHUB_PATH $nsisDir }
+          if ($nsisDir) { Add-Content $env:GITHUB_PATH $nsisDir }
+          exit 0
+
+      - name: Show tool versions
+        shell: bash
+        run: |
+          cmake --version
+          if command -v makensis >/dev/null; then makensis -VERSION; fi
 
       - name: Configure
+        env:
+          # Lets a newer CMake (4.x) accept the dependencies' old cmake_minimum_required.
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
+      # A fixed job count: a bare --parallel on macOS means unlimited make jobs,
+      # which can run the runner out of memory.
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 4
 
       - name: Package
         working-directory: build
@@ -80,7 +97,7 @@ jobs:
 
     steps:
       - name: Check out (for RELEASE_NOTES.md)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Download installers
         uses: actions/download-artifact@v4
