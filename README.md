@@ -4,6 +4,15 @@ Personal DJ software for beginners.
 
 MixForge lets someone with no DJ experience import their own music, build playlists and blend songs together with smooth transitions. It is built for casual users, not for professional DJs, so the controls aim to be simple enough to learn in a few minutes.
 
+## Download & Install
+
+Get the latest installer from the [Releases page](../../releases/latest):
+
+- **Windows 10/11 (64-bit):** download `MixForge-<version>-Windows-x64-Setup.exe` and run it. If SmartScreen appears, click **More info**, then **Run anyway**.
+- **macOS 11+ (Apple Silicon or Intel):** download `MixForge-<version>-macOS-universal.dmg`, open it and drag **MixForge** to **Applications**. The first time, right-click MixForge and choose **Open**, then **Open** again (the app isn't notarized).
+
+Install steps and known limitations are in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
 ## Features
 
 - **Music library**: import MP3 and WAV files. Each song can have a title, artist, genre and cover image, and duplicate uploads are caught. Sort the library by title, artist, genre, date added or BPM.
@@ -56,6 +65,17 @@ If you already have JUCE cloned, you can skip its download:
 ```bash
 cmake -B build -DFETCHCONTENT_SOURCE_DIR_JUCE=C:/path/to/JUCE
 ```
+
+### Building the installer
+
+After a Release build, package it with CPack:
+
+```bash
+cd build
+cpack -C Release
+```
+
+This writes `MixForge-<version>-Windows-x64-Setup.exe` (Windows, needs [NSIS](https://nsis.sourceforge.io/) installed) or `MixForge-<version>-macOS-universal.dmg` (macOS) into `build/`. Pushing a `v*` tag runs [.github/workflows/release.yml](.github/workflows/release.yml), which builds both installers and publishes them as a GitHub Release.
 
 ## Release notes
 
